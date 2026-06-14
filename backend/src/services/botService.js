@@ -75,7 +75,9 @@ const getNextBotBid = async (auction, remainingSeconds) => {
   const autoResult = await getAutoBidPrediction({
     current_price: auction.currentPrice,
     time_remaining: remainingSeconds,
-    bid_velocity: 1
+    bid_velocity: 1,
+    category: auction.category,
+    product_name: auction.productName
   });
 
   if (!autoResult || typeof autoResult.recommended_bid !== "number") {
@@ -100,7 +102,7 @@ const runBotCycle = async (io) => {
     if (!bots.length) return;
 
     const auctions = await Auction.find({ status: "live" }).select(
-      "_id currentPrice endTime bidIncrement status winner seller isSuspicious"
+      "_id currentPrice endTime bidIncrement status winner seller isSuspicious category productName"
     );
 
     const eligibleAuctions = auctions.filter((auction) => {
@@ -133,15 +135,18 @@ const runBotCycle = async (io) => {
     const randomDelay = randomInt(1000, 2500);
     await new Promise((resolve) => setTimeout(resolve, randomDelay));
 
-    if (auction.status !== "live") return;
-    if (auction.isSuspicious === true) return;
-    if (new Date() >= new Date(auction.endTime)) return;
+    // Re-fetch auction from DB to get fresh state after delay
+    const freshAuction = await Auction.findById(auction._id);
+    if (!freshAuction || freshAuction.status !== "live") return;
+    if (freshAuction.isSuspicious === true) return;
+    if (new Date() >= new Date(freshAuction.endTime)) return;
+    if (botBid <= freshAuction.currentPrice) return;
 
-    const previousWinnerId = auction.winner;
-    const previousPrice = Number(auction.currentPrice || 0);
+    const previousWinnerId = freshAuction.winner;
+    const previousPrice = Number(freshAuction.currentPrice || 0);
 
     await Bid.create({
-      auction: auction._id,
+      auction: freshAuction._id,
       bidder: bot._id,
       amount: botBid,
       isBot: true
@@ -164,9 +169,9 @@ const runBotCycle = async (io) => {
       });
     }
 
-    auction.currentPrice = botBid;
-    auction.winner = bot._id;
-    await auction.save();
+    freshAuction.currentPrice = botBid;
+    freshAuction.winner = bot._id;
+    await freshAuction.save();
 
     io.emit("newBid", {
       auctionId: auction._id,

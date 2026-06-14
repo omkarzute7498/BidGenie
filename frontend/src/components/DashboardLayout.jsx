@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { io } from "socket.io-client";
 import Logo from "./Logo";
 import WinnerModal from "./WinnerModal";
+import { useSocket } from "../context/SocketContext";
 
 const ICONS = {
   dashboard: (
@@ -36,6 +37,17 @@ const ICONS = {
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
       <path d="M12 15.5A3.5 3.5 0 1 0 12 8.5a3.5 3.5 0 0 0 0 7z" />
       <path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a1 1 0 0 1 0 1.4l-1.2 1.2a1 1 0 0 1-1.4 0l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a1 1 0 0 1-1 1h-1.6a1 1 0 0 1-1-1v-.2a1 1 0 0 0-.6-.9 1 1 0 0 0-1.1.2l-.1.1a1 1 0 0 1-1.4 0l-1.2-1.2a1 1 0 0 1 0-1.4l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a1 1 0 0 1-1-1v-1.6a1 1 0 0 1 1-1h.2a1 1 0 0 0 .9-.6 1 1 0 0 0-.2-1.1l-.1-.1a1 1 0 0 1 0-1.4L6 4.5a1 1 0 0 1 1.4 0l.1.1a1 1 0 0 0 1.1.2 1 1 0 0 0 .6-.9V4a1 1 0 0 1 1-1h1.6a1 1 0 0 1 1 1v.2a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a1 1 0 0 1 1.4 0l1.2 1.2a1 1 0 0 1 0 1.4l-.1.1a1 1 0 0 0-.2 1.1 1 1 0 0 0 .9.6h.2a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1h-.2a1 1 0 0 0-.9.6z" />
+    </svg>
+  ),
+  insights: (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zM12 8v8M8 12h8" />
+    </svg>
+  ),
+  analytics: (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M3 3v18h18" />
+      <path d="m7 16 4-4 4 4 5-6" />
     </svg>
   ),
   logout: (
@@ -74,12 +86,14 @@ export default function DashboardLayout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [modalData, setModalData] = useState(null);
 
+  const socket = useSocket();
+
   useEffect(() => {
-    const socket = io("http://localhost:5000");
+    if (!socket) return;
     const onAuctionEnded = (data) => setModalData(data);
     socket.on("auctionEnded", onAuctionEnded);
-    return () => socket.disconnect();
-  }, []);
+    return () => socket.off("auctionEnded", onAuctionEnded);
+  }, [socket]);
 
   const items = useMemo(
     () => (role === "seller"

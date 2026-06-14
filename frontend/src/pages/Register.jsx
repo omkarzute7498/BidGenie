@@ -116,7 +116,7 @@ export default function Register() {
               name="role"
               value={formData.role}
               onChange={handleChange}
-              className="w-full rounded-xl border border-white/10 bg-[#0F172A]/80 px-4 py-3 text-slate-100 outline-none transition-all duration-300 focus:border-[#7C3AED]"
+              className="w-full rounded-xl border border-white/10 bg-[#0F172A] px-4 py-3 text-slate-100 outline-none transition-all duration-300 focus:border-[#7C3AED] [&>option]:bg-[#0F172A] [&>option]:text-slate-100"
             >
               <option value="bidder">Bidder</option>
               <option value="seller">Seller</option>

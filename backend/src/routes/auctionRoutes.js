@@ -13,6 +13,7 @@ import {
   disableAutoBid,
   getMyAuctions,
   getSellerStats,
+  analyzeImage,
 } from "../controllers/auctionController.js";
 
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
@@ -49,11 +50,20 @@ router.get(
   getSellerStats
 );
 
+/* SELLER — AI IMAGE ANALYSIS */
+router.post(
+  "/analyze-image",
+  protect,
+  authorizeRoles("seller"),
+  upload.single("image"),
+  analyzeImage
+);
+
 /* =========================================================
    🔥 GENERAL AUCTION ROUTES
 ========================================================= */
 
-/* GET ALL LIVE AUCTIONS */
+
 router.get(
   "/",
   protect,

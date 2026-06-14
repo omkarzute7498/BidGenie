@@ -15,6 +15,10 @@ const bidSchema = new mongoose.Schema(
     amount: {
       type: Number,
       required: true
+    },
+    isBot: {
+      type: Boolean,
+      default: false
     }
   },
   { timestamps: true }

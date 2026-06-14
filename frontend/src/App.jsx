@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 
 import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
@@ -21,6 +21,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import RoleProtectedRoute from "./components/RoleProtectedRoute";
 import GuestRoute from "./components/GuestRoute";
 import DashboardLayout from "./components/DashboardLayout";
+import { SocketProvider } from "./context/SocketContext";
 
 function App() {
   return (
@@ -37,7 +38,9 @@ function App() {
         <Route
           element={
             <ProtectedRoute>
-              <DashboardLayout />
+              <SocketProvider>
+                <DashboardLayout />
+              </SocketProvider>
             </ProtectedRoute>
           }
         >
@@ -76,6 +79,16 @@ function App() {
             }
           />
         </Route>
+
+        <Route path="*" element={
+          <div className="ai-page-bg min-h-screen flex items-center justify-center text-slate-100">
+            <div className="text-center">
+              <h1 className="text-7xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">404</h1>
+              <p className="mt-4 text-lg text-slate-400">Page not found</p>
+              <a href="/" className="mt-6 inline-block rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#EC4899] px-6 py-3 text-sm transition hover:opacity-90">Go Home</a>
+            </div>
+          </div>
+        } />
       </Routes>
     </div>
   );

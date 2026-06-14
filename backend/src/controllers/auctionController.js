@@ -6,8 +6,10 @@ import { Transaction } from "../models/Transaction.js";
 import {
   getAIPrediction,
   getFraudPrediction,
-  getAutoBidPrediction
+  getAutoBidPrediction,
+  analyzeProductImage
 } from "../services/mlService.js";
+import fs from "fs";
 
 const createWalletTransaction = async (userId, type, amount, description) => {
   await Transaction.create({ user: userId, type, amount, description });
@@ -41,19 +43,7 @@ const settleAuctionPayout = async (auction) => {
 };
 
 const closeExpiredAuctions = async (query = {}) => {
-  const now = new Date();
-  const expiring = await Auction.find({ ...query, status: "live", endTime: { $lte: now } });
-
-  for (const expAuction of expiring) {
-    const auction = await Auction.findOneAndUpdate(
-      { _id: expAuction._id, status: "live" },
-      { status: "ended" },
-      { new: true }
-    );
-    if (auction) {
-      await settleAuctionPayout(auction);
-    }
-  }
+  await checkAndEndAuctions({ io: global.io, connectedUsers: global.connectedUsers });
 };
 
 /* ================= CREATE AUCTION ================= */
@@ -166,14 +156,15 @@ export const getAuctionById = async (req, res) => {
     }
 
     if (auction.status === "live" && new Date(auction.endTime) <= new Date()) {
-      const updatedAuction = await Auction.findOneAndUpdate(
-        { _id: auction._id, status: "live" },
-        { status: "ended" },
-        { new: true }
-      );
-      if (updatedAuction) {
-        auction.status = "ended";
-        await settleAuctionPayout(updatedAuction);
+      await checkAndEndAuctions({ io: global.io, connectedUsers: global.connectedUsers });
+      const freshAuction = await Auction.findById(req.params.id)
+        .populate("seller", "name")
+        .populate("winner", "customerId");
+      if (freshAuction) {
+        const bids = await Bid.find({ auction: freshAuction._id })
+          .populate("bidder", "customerId role")
+          .sort({ createdAt: -1 });
+        return res.status(200).json({ success: true, auction: freshAuction, bids });
       }
     }
 
@@ -216,16 +207,20 @@ export const placeBid = async (req, res) => {
     }
 
     if (!confirmOverride) {
+      const bidCount = await Bid.countDocuments({ auction: auction._id });
+      const timeRemainingSec = Math.max(1, (new Date(auction.endTime).getTime() - Date.now()) / 1000);
+      const bidVelocity = bidCount / timeRemainingSec;
+      const priceGrowthRate = (auction.currentPrice - auction.startingPrice) / Math.max(auction.startingPrice, 1);
+
       const marketPrediction = await getAIPrediction({
-        currentPrice: auction.currentPrice,
         current_price: auction.currentPrice,
-        startingPrice: auction.startingPrice,
         starting_price: auction.startingPrice,
-        bidAmount: amount,
-        bid_amount: amount,
+        total_bids: bidCount,
+        duration: timeRemainingSec,
+        bid_velocity: bidVelocity,
+        price_growth_rate: priceGrowthRate,
         category: auction.category,
-        productName: auction.productName,
-        timeRemainingMs: Math.max(0, new Date(auction.endTime).getTime() - Date.now())
+        productName: auction.productName
       });
 
       const predictedPrice = Number(
@@ -262,11 +257,6 @@ export const placeBid = async (req, res) => {
       }
     }
 
-    const bidder = await User.findById(req.user._id).select("walletBalance");
-    if (!bidder || Number(bidder.walletBalance || 0) < Number(amount)) {
-      return res.status(400).json({ success: false, message: "Insufficient balance" });
-    }
-
     const bidIncrement = amount - auction.currentPrice;
     const timeRemaining = (new Date(auction.endTime) - Date.now()) / 1000;
 
@@ -286,7 +276,14 @@ export const placeBid = async (req, res) => {
     const previousWinnerId = auction.winner;
     const previousPrice = Number(auction.currentPrice || 0);
 
-    await User.updateOne({ _id: req.user._id }, { $inc: { walletBalance: -Number(amount) } });
+    const deductResult = await User.findOneAndUpdate(
+      { _id: req.user._id, walletBalance: { $gte: Number(amount) } },
+      { $inc: { walletBalance: -Number(amount) } },
+      { returnDocument: "after" }
+    );
+    if (!deductResult) {
+      return res.status(400).json({ success: false, message: "Insufficient balance" });
+    }
     await createWalletTransaction(req.user._id, "debit", Number(amount), "Bid placed");
 
     if (previousWinnerId) {
@@ -387,15 +384,17 @@ export const placeBid = async (req, res) => {
               continue;
             }
 
-            const autoUser = await User.findById(autoBidderId).select("walletBalance");
-            if (!autoUser || Number(autoUser.walletBalance || 0) < Number(nextBidAmount)) {
-              continue;
-            }
-
             const autoPreviousWinnerId = finalAuction.winner;
             const autoPreviousPrice = Number(finalAuction.currentPrice || 0);
 
-            await User.updateOne({ _id: autoBidderId }, { $inc: { walletBalance: -Number(nextBidAmount) } });
+            const autoDeductResult = await User.findOneAndUpdate(
+              { _id: autoBidderId, walletBalance: { $gte: Number(nextBidAmount) } },
+              { $inc: { walletBalance: -Number(nextBidAmount) } },
+              { returnDocument: "after" }
+            );
+            if (!autoDeductResult) {
+              continue;
+            }
             await createWalletTransaction(autoBidderId, "debit", Number(nextBidAmount), "Bid placed (autobid)");
 
             if (autoPreviousWinnerId) {
@@ -664,7 +663,7 @@ export const checkAndEndAuctions = async ({ io = global.io, connectedUsers = nul
       const auction = await Auction.findOneAndUpdate(
         { _id: liveAuction._id, status: "live" },
         { status: "ended" },
-        { new: true }
+        { returnDocument: "after" }
       );
 
       if (!auction) continue;
@@ -691,5 +690,28 @@ export const checkAndEndAuctions = async ({ io = global.io, connectedUsers = nul
     }
   } catch (error) {
     console.error("Auction end checker error:", error.message);
+  }
+};
+
+/* ═══════════ IMAGE ANALYSIS ═══════════ */
+export const analyzeImage = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: "No image uploaded" });
+    }
+
+    const result = await analyzeProductImage(req.file.path);
+
+    // Clean up temp file
+    fs.unlink(req.file.path, () => {});
+
+    if (!result) {
+      return res.status(502).json({ success: false, error: "ML service unavailable" });
+    }
+
+    return res.json(result);
+  } catch (error) {
+    console.error("Image analysis error:", error.message);
+    return res.status(500).json({ success: false, error: error.message });
   }
 };

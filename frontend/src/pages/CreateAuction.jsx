@@ -33,6 +33,7 @@ const categoryMap = {
 export default function CreateAuction() {
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
+  const role = localStorage.getItem("role");
 
   const [form, setForm] = useState({
     title: "",
@@ -47,6 +48,8 @@ export default function CreateAuction() {
   const [imageFile, setImageFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [aiResult, setAiResult] = useState(null);
 
   /* ================= HANDLE INPUT ================= */
 
@@ -84,6 +87,47 @@ export default function CreateAuction() {
     }));
   };
 
+  /* ================= AI IMAGE ANALYSIS ================= */
+
+  const handleAnalyzeImage = async () => {
+    if (!imageFile) {
+      alert("Please upload an image first");
+      return;
+    }
+
+    setAnalyzing(true);
+    setAiResult(null);
+
+    try {
+      const data = new FormData();
+      data.append("image", imageFile);
+
+      const res = await fetch("http://localhost:5000/api/auctions/analyze-image", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: data,
+      });
+
+      const result = await res.json();
+
+      if (result.success) {
+        setForm((prev) => ({
+          ...prev,
+          category: result.category,
+          productName: result.productName,
+        }));
+        setAiResult(result);
+      } else {
+        alert(result.error || "Could not identify product");
+      }
+    } catch (err) {
+      console.error("Image analysis error:", err);
+      alert("Failed to analyze image");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
   /* ================= SUBMIT ================= */
 
   const handleSubmit = async (e) => {
@@ -118,7 +162,7 @@ export default function CreateAuction() {
 
       if (result.success) {
         alert("Auction Created Successfully!");
-        navigate("/dashboard");
+        navigate(role === "seller" ? "/seller/dashboard" : "/dashboard");
       } else {
         alert(result.message || "Failed to create auction");
       }
@@ -133,12 +177,12 @@ export default function CreateAuction() {
   /* ================= UI ================= */
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0F0C29] via-[#1C0F3F] to-[#2A0845] text-white p-6">
-      <div className="relative bg-white/5 backdrop-blur-xl border border-white/10 p-8 rounded-3xl w-full max-w-xl shadow-2xl">
+    <div className="space-y-6 text-slate-100">
+      <div className="relative bg-white/5 backdrop-blur-xl border border-white/10 p-8 rounded-3xl w-full max-w-xl mx-auto shadow-2xl">
         
         {/* CLOSE BUTTON */}
         <button
-          onClick={() => navigate("/dashboard")}
+          onClick={() => navigate(role === "seller" ? "/seller/dashboard" : "/dashboard")}
           className="absolute top-4 right-4 text-white text-xl hover:text-pink-300 transition"
         >
           ✕
@@ -190,42 +234,63 @@ export default function CreateAuction() {
             className="w-full p-3 rounded-xl bg-black/30 border border-white/10"
           />
 
-          {/* CATEGORY */}
-          <select
-            name="category"
-            value={form.category}
-            onChange={(e) => {
-              const selectedCategory = e.target.value;
-              setForm((prev) => ({
-                ...prev,
-                category: selectedCategory,
-                productName: "",
-              }));
-            }}
-            required
-            className="w-full p-3 rounded-xl bg-black/30 border border-white/10"
-          >
-            <option value="">Select Category</option>
-            {Object.keys(categoryMap).map((cat) => (
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
-          </select>
+          {/* CATEGORY + PRODUCT with AI button outside */}
+          <div className="relative">
+            <div className="space-y-5">
+              {/* CATEGORY */}
+              <select
+                name="category"
+                value={form.category}
+                onChange={(e) => {
+                  const selectedCategory = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    category: selectedCategory,
+                    productName: "",
+                  }));
+                  setAiResult(null);
+                }}
+                required
+                className="w-full p-3 rounded-xl bg-black/30 border border-white/10"
+              >
+                <option value="">Select Category</option>
+                {Object.keys(categoryMap).map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
 
-          {/* PRODUCT NAME */}
-          <select
-            name="productName"
-            value={form.productName}
-            onChange={handleChange}
-            disabled={!form.category}
-            required
-            className="w-full p-3 rounded-xl bg-black/30 border border-white/10 disabled:opacity-60"
-          >
-            <option value="">Select Product</option>
-            {form.category &&
-              categoryMap[form.category].map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-          </select>
+              {/* PRODUCT NAME */}
+              <select
+                name="productName"
+                value={form.productName}
+                onChange={handleChange}
+                disabled={!form.category}
+                required
+                className="w-full p-3 rounded-xl bg-black/30 border border-white/10 disabled:opacity-60"
+              >
+                <option value="">Select Product</option>
+                {form.category &&
+                  categoryMap[form.category].map((item) => (
+                    <option key={item} value={item}>{item}</option>
+                  ))}
+              </select>
+            </div>
+
+            {/* AI button — small, outside the card */}
+            <button
+              type="button"
+              onClick={handleAnalyzeImage}
+              disabled={analyzing || !imageFile}
+              title="AI: Auto-detect category & product from image"
+              className="absolute -right-14 top-1/2 -translate-y-1/2 h-10 w-10 flex items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-sm shadow-lg shadow-violet-500/30 transition-all hover:scale-110 hover:shadow-xl hover:shadow-violet-500/40 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {analyzing ? (
+                <span className="animate-spin text-xs">⏳</span>
+              ) : (
+                <span>✨</span>
+              )}
+            </button>
+          </div>
 
           {/* STARTING PRICE */}
           <input
@@ -280,7 +345,7 @@ export default function CreateAuction() {
 
             <button
               type="button"
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate(role === "seller" ? "/seller/dashboard" : "/dashboard")}
               className="flex-1 py-3 rounded-xl bg-gray-600 hover:bg-gray-700 transition"
             >
               Cancel

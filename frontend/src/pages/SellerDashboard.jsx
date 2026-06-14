@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { io } from "socket.io-client";
+import { useSocket } from "../context/SocketContext";
 import GlassCard from "../components/GlassCard";
 import SectionHeader from "../components/SectionHeader";
 import GlowButton from "../components/GlowButton";
 
 export default function SellerDashboard() {
-  const socket = useMemo(() => io("http://localhost:5000"), []);
+  const socket = useSocket();
   const navigate = useNavigate();
   const userId = localStorage.getItem("userId");
   const [loading, setLoading] = useState(true);
@@ -96,33 +97,19 @@ export default function SellerDashboard() {
   useEffect(() => {
     const ticker = setInterval(() => setNow(Date.now()), 1000);
 
-    if (socket.connected && userId) {
-      socket.emit("registerUser", userId);
-    }
-
-    const onConnect = () => {
-      if (userId) socket.emit("registerUser", userId);
-    };
-
     const onAuctionEnd = (payload) => {
       setToast(`Your auction has ended. Winner: ${payload?.winnerCustomerId || "BG------"}. Final Price: ${formatCurrency(payload?.finalPrice)}`);
       setTimeout(() => setToast(""), 5000);
       load();
     };
 
-    socket.on("connect", onConnect);
     socket.on("sellerAuctionEnded", onAuctionEnd);
 
     return () => {
       clearInterval(ticker);
-      socket.off("connect", onConnect);
       socket.off("sellerAuctionEnded", onAuctionEnd);
     };
   }, [userId, socket]);
-
-  useEffect(() => {
-    return () => socket.disconnect();
-  }, [socket]);
 
   const stats = useMemo(() => {
     const totalAuctionsCreated = auctions.length;

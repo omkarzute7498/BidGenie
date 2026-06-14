@@ -89,6 +89,7 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 const connectedUsers = new Map();
+global.connectedUsers = connectedUsers;
 
 io.on("connection", (socket) => {
   socket.on("registerUser", (userId) => {

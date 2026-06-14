@@ -27,7 +27,11 @@ export default function Wallet() {
       });
       const data = await res.json();
       if (!data.success) return;
-      setWalletBalance(Number(data.walletBalance || 0));
+      const freshBal = Number(data.walletBalance || 0);
+      setWalletBalance(freshBal);
+      const userObj = JSON.parse(localStorage.getItem("user") || "{}");
+      userObj.walletBalance = freshBal;
+      localStorage.setItem("user", JSON.stringify(userObj));
       setTransactions(data.transactions || []);
       setActiveRevenue(Number(data.activeRevenue || 0));
       setCompletedSales(Number(data.completedSales || 0));
@@ -61,7 +65,11 @@ export default function Wallet() {
         setMessage(data.message || "Unable to add funds");
         return;
       }
-      setWalletBalance(Number(data.walletBalance || 0));
+      const freshBal = Number(data.walletBalance || 0);
+      setWalletBalance(freshBal);
+      const userObj = JSON.parse(localStorage.getItem("user") || "{}");
+      userObj.walletBalance = freshBal;
+      localStorage.setItem("user", JSON.stringify(userObj));
       setMessage("Funds added successfully.");
       await loadWallet();
     } catch (error) {

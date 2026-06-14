@@ -46,7 +46,7 @@ export const addFunds = async (req, res) => {
     const updatedUser = await User.findOneAndUpdate(
       { _id: req.user._id },
       { $inc: { walletBalance: amount } },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!updatedUser) {

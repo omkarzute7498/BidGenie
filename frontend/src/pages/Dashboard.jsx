@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { io } from "socket.io-client";
+import { useSocket } from "../context/SocketContext";
 import GlassCard from "../components/GlassCard";
 import HeatGauge from "../components/HeatGauge";
 import SectionHeader from "../components/SectionHeader";
@@ -10,8 +11,9 @@ const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const socket = useMemo(() => io("http://localhost:5000"), []);
+  const socket = useSocket();
   const role = localStorage.getItem("role");
+  if (role === "seller") return <Navigate to="/seller/dashboard" replace />;
   const userId = localStorage.getItem("userId");
   const feedRef = useRef(null);
   const animationRefs = useRef({});
@@ -43,6 +45,8 @@ export default function Dashboard() {
     }
   })();
 
+  const [walletBalance, setWalletBalance] = useState(() => Number(user?.walletBalance || 0));
+
   const formatNumber = (value) =>
     typeof value === "number" ? value.toLocaleString() : "-";
   const formatCurrency = (value) =>
@@ -69,6 +73,24 @@ export default function Dashboard() {
   const fetchStats = useCallback(async (isInitial = false) => {
     try {
       const token = localStorage.getItem("token");
+
+      // Fetch fresh wallet balance
+      try {
+        const walletRes = await fetch("http://localhost:5000/api/wallet", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const walletData = await walletRes.json();
+        if (walletData.success) {
+          const freshBal = Number(walletData.walletBalance || 0);
+          setWalletBalance(freshBal);
+          const userObj = JSON.parse(localStorage.getItem("user") || "{}");
+          userObj.walletBalance = freshBal;
+          localStorage.setItem("user", JSON.stringify(userObj));
+        }
+      } catch (walletErr) {
+        console.error("Dashboard wallet fetch error:", walletErr);
+      }
+
       const res = await fetch("http://localhost:5000/api/auctions", {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -149,26 +171,15 @@ export default function Dashboard() {
         });
         
         try {
-          const timeRemaining = Math.max(1, (new Date(hottest.endTime).getTime() - Date.now()) / 1000);
-          const bidVel = Math.max(1, globalBids.filter(b => b.auction === hottest._id).length / timeRemaining);
-          const mlRes = await fetch("http://localhost:5001/predict-fraud", {
-             method: "POST", headers: { "Content-Type": "application/json" },
-             body: JSON.stringify({
-                current_price: hottest.currentPrice,
-                starting_price: hottest.startingPrice,
-                time_remaining: timeRemaining,
-                bid_velocity: bidVel,
-                category: hottest.category,
-                product_name: hottest.productName
-             })
+          const mlRes = await fetch(`http://localhost:5000/api/auctions/suggest/${hottest._id}`, {
+            headers: { Authorization: `Bearer ${token}` }
           });
           const mlData = await mlRes.json();
-          if (mlData.fraud_probability !== undefined) {
-             setAiTelemetry({ 
-                riskScore: Math.round(mlData.fraud_probability * 100), 
-                confidence: Math.round(Math.max(45, 100 - mlData.fraud_probability * 50))
-             });
-          }
+          const fraudProb = mlData?.modelResponse?.fraud_probability ?? mlData?.aiPrediction?.fraud_probability ?? 0;
+          setAiTelemetry({ 
+            riskScore: Math.round(fraudProb * 100), 
+            confidence: Math.round(Math.max(45, 100 - fraudProb * 50))
+          });
         } catch (mlErr) { 
            // Handled gracefully, fall back to default
         }
@@ -186,17 +197,6 @@ export default function Dashboard() {
   }, [stats]);
 
   useEffect(() => {
-    const currentUserId = localStorage.getItem("userId");
-    if (socket.connected && currentUserId) {
-      socket.emit("registerUser", currentUserId);
-    }
-
-    const onConnect = () => {
-      if (currentUserId) {
-        socket.emit("registerUser", currentUserId);
-      }
-    };
-
     fetchStats(true);
 
     const handleNewBid = (data) => {
@@ -219,10 +219,8 @@ export default function Dashboard() {
       setRecentBids((prev) => [Date.now(), ...prev.filter((t) => Date.now() - t < 30000)]);
     };
 
-    socket.on("connect", onConnect);
     socket.on("newBid", handleNewBid);
     return () => {
-      socket.off("connect", onConnect);
       socket.off("newBid", handleNewBid);
     };
   }, [fetchStats, socket]);
@@ -233,12 +231,7 @@ export default function Dashboard() {
     }
   }, [activityFeed]);
 
-  useEffect(() => {
-    if (socket.disconnected) {
-      socket.connect();
-    }
-    return () => socket.disconnect();
-  }, [socket]);
+
 
   const momentum = Math.min(stats.totalBids * 3, 100);
 
@@ -258,7 +251,7 @@ export default function Dashboard() {
                className="flex flex-col items-end justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-1.5 text-right transition-all hover:bg-emerald-500/20"
             >
                <span className="text-[10px] uppercase tracking-wider text-emerald-500/70 font-semibold">Funds</span>
-               <span className="text-sm font-bold text-emerald-400">{formatCurrency(user?.walletBalance)}</span>
+               <span className="text-sm font-bold text-emerald-400">{formatCurrency(walletBalance)}</span>
             </button>
             <button 
                onClick={() => navigate("/settings")}

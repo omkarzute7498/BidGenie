@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { io } from "socket.io-client";
+import { useSocket } from "../context/SocketContext";
 import GlassCard from "../components/GlassCard";
 import ConfidenceBar from "../components/ConfidenceBar";
 import SectionHeader from "../components/SectionHeader";
 
 export default function LiveAuctions() {
   const navigate = useNavigate();
-  const socket = useMemo(() => io("http://localhost:5000"), []);
+  const socket = useSocket();
   const [auctions, setAuctions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stream, setStream] = useState([]);
@@ -35,15 +36,6 @@ export default function LiveAuctions() {
   };
 
   useEffect(() => {
-    const currentUserId = localStorage.getItem("userId");
-    if (socket.connected && currentUserId) {
-      socket.emit("registerUser", currentUserId);
-    }
-
-    const onConnect = () => {
-      if (currentUserId) socket.emit("registerUser", currentUserId);
-    };
-
     fetchAuctions();
     const clock = setInterval(() => setNow(Date.now()), 1000);
 
@@ -75,19 +67,13 @@ export default function LiveAuctions() {
       }));
     };
 
-    socket.on("connect", onConnect);
     socket.on("newBid", handleNewBid);
     socket.on("auctionTick", handleTick);
     return () => {
       clearInterval(clock);
-      socket.off("connect", onConnect);
       socket.off("newBid", handleNewBid);
       socket.off("auctionTick", handleTick);
     };
-  }, [socket]);
-
-  useEffect(() => {
-    return () => socket.disconnect();
   }, [socket]);
 
   const lastStreamByAuction = useMemo(() => {

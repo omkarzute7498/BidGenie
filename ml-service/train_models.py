@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -41,11 +41,15 @@ NUMERIC_FEATURES = [
 def derive_category(product_name: str) -> str:
     text = str(product_name or "").strip().lower()
 
-    if any(keyword in text for keyword in ["iphone", "samsung", "laptop", "console"]):
+    if any(keyword in text for keyword in [
+        "iphone", "samsung", "laptop", "console", "tablet", "smartphone",
+        "phone", "camera", "tv", "led", "digital", "theater", "home theater",
+        "monitor", "headphone", "speaker"
+    ]):
         return "electronics"
-    if any(keyword in text for keyword in ["gold", "silver"]):
+    if any(keyword in text for keyword in ["gold", "silver", "diamond", "platinum"]):
         return "precious"
-    if any(keyword in text for keyword in ["art", "painting"]):
+    if any(keyword in text for keyword in ["art", "painting", "antique", "vintage"]):
         return "collectibles"
     return "other"
 

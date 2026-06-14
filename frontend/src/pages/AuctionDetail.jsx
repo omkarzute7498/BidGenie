@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { io } from "socket.io-client";
+import { useSocket } from "../context/SocketContext";
 import GlassCard from "../components/GlassCard";
 import GlowButton from "../components/GlowButton";
 import ConfidenceBar from "../components/ConfidenceBar";
@@ -18,7 +19,7 @@ export default function AuctionDetail() {
     }
   })();
   const role = storedUser?.role || localStorage.getItem("role");
-  const socket = useMemo(() => io("http://localhost:5000"), []);
+  const socket = useSocket();
 
   const [auction, setAuction] = useState(null);
   const [bidAmount, setBidAmount] = useState("");
@@ -38,6 +39,8 @@ export default function AuctionDetail() {
   const [overrideLock, setOverrideLock] = useState(false);
   const [showBalanceModal, setShowBalanceModal] = useState(false);
   const [shortfallAmount, setShortfallAmount] = useState(0);
+  const [currentWalletBalance, setCurrentWalletBalance] = useState(null);
+  const [activatingAutoBid, setActivatingAutoBid] = useState(false);
   const [isRecalculatingProjection, setIsRecalculatingProjection] = useState(false);
   const [displayProjectedPrice, setDisplayProjectedPrice] = useState(null);
   const [projectionDirection, setProjectionDirection] = useState(null);
@@ -152,15 +155,6 @@ export default function AuctionDetail() {
   }, [loadingAI]);
 
   useEffect(() => {
-    const currentUserId = localStorage.getItem("userId");
-    if (socket.connected && currentUserId) {
-      socket.emit("registerUser", currentUserId);
-    }
-
-    const onConnect = () => {
-      if (currentUserId) socket.emit("registerUser", currentUserId);
-    };
-
     const handleNewBid = (data) => {
       if (String(data?.auctionId) !== String(id)) return;
 
@@ -186,13 +180,11 @@ export default function AuctionDetail() {
       setTickRemaining(Number(data.timeRemaining || 0));
     };
 
-    socket.on("connect", onConnect);
     socket.on("newBid", handleNewBid);
     socket.on("auctionEnded", handleAuctionEnded);
     socket.on("auctionTick", handleAuctionTick);
 
     return () => {
-      socket.off("connect", onConnect);
       socket.off("newBid", handleNewBid);
       socket.off("auctionEnded", handleAuctionEnded);
       socket.off("auctionTick", handleAuctionTick);
@@ -200,8 +192,9 @@ export default function AuctionDetail() {
   }, [id, fetchAll, role, socket]);
 
   useEffect(() => {
-    return () => socket.disconnect();
-  }, [socket]);
+    const clockInterval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(clockInterval);
+  }, []);
 
   const placeBid = async (confirmOverride = false) => {
     try {
@@ -224,8 +217,18 @@ export default function AuctionDetail() {
       const errorMessage = String(data?.message || "");
       const lowerMessage = errorMessage.toLowerCase();
       if (!res.ok && (lowerMessage.includes("insufficient") || lowerMessage.includes("balance"))) {
-        const walletBalance = Number(storedUser?.walletBalance || 0);
-        setShortfallAmount(Math.max(0, numericBidAmount - walletBalance));
+        try {
+          const walletRes = await fetch("http://localhost:5000/api/wallet", {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const walletData = await walletRes.json();
+          const realBalance = Number(walletData?.walletBalance || 0);
+          setCurrentWalletBalance(realBalance);
+          setShortfallAmount(Math.max(0, numericBidAmount - realBalance));
+        } catch {
+          setCurrentWalletBalance(0);
+          setShortfallAmount(numericBidAmount);
+        }
         setShowBalanceModal(true);
         return;
       }
@@ -244,12 +247,26 @@ export default function AuctionDetail() {
       setOverWarning(data.overbiddingWarning || false);
       setBidAmount("");
       setShowBalanceModal(false);
+
+      try {
+        const walletRes = await fetch("http://localhost:5000/api/wallet", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const walletData = await walletRes.json();
+        if (walletData.success) {
+          const freshBal = Number(walletData.walletBalance || 0);
+          const userObj = JSON.parse(localStorage.getItem("user") || "{}");
+          userObj.walletBalance = freshBal;
+          localStorage.setItem("user", JSON.stringify(userObj));
+        }
+      } catch (err) {
+        console.error("AuctionDetail balance sync error:", err);
+      }
     } catch (err) {
       const apiMessage = String(err?.response?.data?.message || "").toLowerCase();
       if (apiMessage.includes("insufficient") || apiMessage.includes("balance")) {
-        const walletBalance = Number(storedUser?.walletBalance || 0);
-        const numericBidAmount = Number(bidAmount);
-        setShortfallAmount(Math.max(0, numericBidAmount - walletBalance));
+        setCurrentWalletBalance(0);
+        setShortfallAmount(Number(bidAmount));
         setShowBalanceModal(true);
       }
       console.error("Bid error:", err);
@@ -258,6 +275,7 @@ export default function AuctionDetail() {
 
   const activateAutoBid = async () => {
     try {
+      setActivatingAutoBid(true);
       const token = localStorage.getItem("token");
       await fetch("http://localhost:5000/api/auctions/autobid", {
         method: "POST",
@@ -274,6 +292,8 @@ export default function AuctionDetail() {
       fetchAll();
     } catch (err) {
       console.error("Activate auto bid error:", err);
+    } finally {
+      setActivatingAutoBid(false);
     }
   };
 
@@ -540,7 +560,7 @@ export default function AuctionDetail() {
                       placeholder="Set max budget"
                       className="min-w-[220px] flex-1 rounded-xl border border-white/10 bg-[#111827] px-4 py-3 outline-none transition-all duration-300 focus:border-[#7C3AED]"
                     />
-                    <GlowButton onClick={activateAutoBid}>Activate</GlowButton>
+                    <GlowButton onClick={activateAutoBid} disabled={activatingAutoBid || isEnded}>{activatingAutoBid ? "Activating..." : "Activate"}</GlowButton>
                   </div>
                 )}
               </div>
@@ -694,7 +714,7 @@ export default function AuctionDetail() {
               Insufficient Wallet Balance
             </h2>
             <p className="mb-2 text-gray-300">
-              Your current balance is ₹{Number(storedUser?.walletBalance || 0).toLocaleString()}
+              Your current balance is ₹{Number(currentWalletBalance ?? storedUser?.walletBalance ?? 0).toLocaleString()}
             </p>
             <p className="mb-4 text-gray-300">
               You need ₹{Number(shortfallAmount || 0).toLocaleString()} more to place this bid.
