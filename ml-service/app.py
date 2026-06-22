@@ -504,15 +504,16 @@ def analyze_image():
 
 
 if __name__ == "__main__":
-    import socket
+    port = int(os.environ.get("PORT", 5001))
 
+    import socket
     probe = socket.socket()
     try:
-        probe.bind(("0.0.0.0", 5001))
+        probe.bind(("0.0.0.0", port))
     except OSError:
-        print("ML Service already running on port 5001")
+        print(f"ML Service already running on port {port}")
         raise SystemExit(0)
     finally:
         probe.close()
 
-    app.run(host="0.0.0.0", port=5001)
+    app.run(host="0.0.0.0", port=port)

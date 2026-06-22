@@ -79,20 +79,20 @@ export default function AuctionDetail() {
       const isBidder = role === "bidder";
 
       const baseRequests = [
-        fetch(`http://localhost:5000/api/auctions/${id}`, {
+        fetch(`${window.BACKEND_URL}/api/auctions/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
         }),
-        fetch(`http://localhost:5000/api/auctions/bids/${id}`, {
+        fetch(`${window.BACKEND_URL}/api/auctions/bids/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
         })
       ];
 
       const bidderOnlyRequests = isBidder
         ? [
-            fetch(`http://localhost:5000/api/auctions/suggest/${id}`, {
+            fetch(`${window.BACKEND_URL}/api/auctions/suggest/${id}`, {
               headers: { Authorization: `Bearer ${token}` }
             }),
-            fetch(`http://localhost:5000/api/auctions/autobid/${id}`, {
+            fetch(`${window.BACKEND_URL}/api/auctions/autobid/${id}`, {
               headers: { Authorization: `Bearer ${token}` }
             })
           ]
@@ -200,7 +200,7 @@ export default function AuctionDetail() {
     try {
       const token = localStorage.getItem("token");
       const numericBidAmount = Number(bidAmount);
-      const res = await fetch("http://localhost:5000/api/auctions/bid", {
+      const res = await fetch(window.BACKEND_URL + "/api/auctions/bid", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -218,7 +218,7 @@ export default function AuctionDetail() {
       const lowerMessage = errorMessage.toLowerCase();
       if (!res.ok && (lowerMessage.includes("insufficient") || lowerMessage.includes("balance"))) {
         try {
-          const walletRes = await fetch("http://localhost:5000/api/wallet", {
+          const walletRes = await fetch(window.BACKEND_URL + "/api/wallet", {
             headers: { Authorization: `Bearer ${token}` }
           });
           const walletData = await walletRes.json();
@@ -249,7 +249,7 @@ export default function AuctionDetail() {
       setShowBalanceModal(false);
 
       try {
-        const walletRes = await fetch("http://localhost:5000/api/wallet", {
+        const walletRes = await fetch(window.BACKEND_URL + "/api/wallet", {
           headers: { Authorization: `Bearer ${token}` }
         });
         const walletData = await walletRes.json();
@@ -277,7 +277,7 @@ export default function AuctionDetail() {
     try {
       setActivatingAutoBid(true);
       const token = localStorage.getItem("token");
-      await fetch("http://localhost:5000/api/auctions/autobid", {
+      await fetch(window.BACKEND_URL + "/api/auctions/autobid", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -300,7 +300,7 @@ export default function AuctionDetail() {
   const disableAutoBid = async () => {
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`http://localhost:5000/api/auctions/autobid/${id}`, {
+      const res = await fetch(`${window.BACKEND_URL}/api/auctions/autobid/${id}`, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -467,7 +467,7 @@ export default function AuctionDetail() {
           </div>
           {auction?.image ? (
             <img
-              src={`http://localhost:5000${auction?.image}`}
+              src={`${window.BACKEND_URL}${auction?.image}`}
               alt={auction?.title || "Auction"}
               className="h-72 w-full object-contain bg-[#0F172A]"
             />

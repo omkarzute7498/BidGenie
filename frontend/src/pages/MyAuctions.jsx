@@ -22,7 +22,7 @@ export default function MyAuctions() {
       try {
         const token = localStorage.getItem("token");
 
-        const res = await fetch("http://localhost:5000/api/auctions/my", {
+        const res = await fetch(window.BACKEND_URL + "/api/auctions/my", {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -74,7 +74,7 @@ export default function MyAuctions() {
             >
               {auction?.image && (
                 <img
-                  src={`http://localhost:5000${auction?.image}`}
+                  src={`${window.BACKEND_URL}${auction?.image}`}
                   alt={auction?.title || "Auction"}
                   className="w-full h-40 object-contain bg-[#0F172A] rounded-xl mb-4"
                 />

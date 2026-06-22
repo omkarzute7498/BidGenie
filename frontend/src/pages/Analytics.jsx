@@ -32,7 +32,7 @@ export default function Analytics() {
         const token = localStorage.getItem("token");
 
         if (role === "seller") {
-          const res = await fetch("http://localhost:5000/api/auctions/my", {
+          const res = await fetch(window.BACKEND_URL + "/api/auctions/my", {
             headers: { Authorization: `Bearer ${token}` }
           });
           const json = await res.json();
@@ -57,7 +57,7 @@ export default function Analytics() {
             bidCountPerAuction: auctions.map((a) => ({ title: a.title, bidCount: a.bidCount || 0 })).slice(0, 8)
           }));
         } else {
-          const res = await fetch("http://localhost:5000/api/auctions", {
+          const res = await fetch(window.BACKEND_URL + "/api/auctions", {
             headers: { Authorization: `Bearer ${token}` }
           });
           const json = await res.json();
@@ -65,7 +65,7 @@ export default function Analytics() {
 
           const bidSets = await Promise.all(
             auctions.slice(0, 12).map(async (auction) => {
-              const bidsRes = await fetch(`http://localhost:5000/api/auctions/bids/${auction._id}`, {
+              const bidsRes = await fetch(`${window.BACKEND_URL}/api/auctions/bids/${auction._id}`, {
                 headers: { Authorization: `Bearer ${token}` }
               });
               const bidsJson = await bidsRes.json();

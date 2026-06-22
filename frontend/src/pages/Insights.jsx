@@ -17,7 +17,7 @@ export default function Insights() {
     const run = async () => {
       try {
         const token = localStorage.getItem("token");
-        const auctionRes = await fetch("http://localhost:5000/api/auctions", {
+        const auctionRes = await fetch(window.BACKEND_URL + "/api/auctions", {
           headers: { Authorization: `Bearer ${token}` }
         });
         const auctionJson = await auctionRes.json();
@@ -26,10 +26,10 @@ export default function Insights() {
         const perAuction = await Promise.all(
           auctions.map(async (auction) => {
             const [suggestRes, bidsRes] = await Promise.all([
-              fetch(`http://localhost:5000/api/auctions/suggest/${auction._id}`, {
+              fetch(`${window.BACKEND_URL}/api/auctions/suggest/${auction._id}`, {
                 headers: { Authorization: `Bearer ${token}` }
               }).then((r) => r.json()),
-              fetch(`http://localhost:5000/api/auctions/bids/${auction._id}`, {
+              fetch(`${window.BACKEND_URL}/api/auctions/bids/${auction._id}`, {
                 headers: { Authorization: `Bearer ${token}` }
               }).then((r) => r.json())
             ]);

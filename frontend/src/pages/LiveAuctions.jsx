@@ -23,7 +23,7 @@ export default function LiveAuctions() {
   const fetchAuctions = async () => {
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch("http://localhost:5000/api/auctions", {
+      const res = await fetch(window.BACKEND_URL + "/api/auctions", {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
@@ -152,7 +152,7 @@ export default function LiveAuctions() {
 
                   {auction?.image ? (
                     <img
-                      src={`http://localhost:5000${auction?.image}`}
+                      src={`${window.BACKEND_URL}${auction?.image}`}
                       alt={auction?.title || "Auction"}
                       className="h-44 w-full rounded-xl object-contain bg-[#0F172A]"
                     />

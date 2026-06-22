@@ -76,7 +76,7 @@ export default function Dashboard() {
 
       // Fetch fresh wallet balance
       try {
-        const walletRes = await fetch("http://localhost:5000/api/wallet", {
+        const walletRes = await fetch(window.BACKEND_URL + "/api/wallet", {
           headers: { Authorization: `Bearer ${token}` }
         });
         const walletData = await walletRes.json();
@@ -91,7 +91,7 @@ export default function Dashboard() {
         console.error("Dashboard wallet fetch error:", walletErr);
       }
 
-      const res = await fetch("http://localhost:5000/api/auctions", {
+      const res = await fetch(window.BACKEND_URL + "/api/auctions", {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
@@ -102,7 +102,7 @@ export default function Dashboard() {
       const totalValue = auctions.reduce((sum, a) => sum + (a.currentPrice || 0), 0);
 
       const bidsPromises = auctions.slice(0, 15).map(async (auction) => {
-        const bRes = await fetch(`http://localhost:5000/api/auctions/bids/${auction._id}`, {
+        const bRes = await fetch(`${window.BACKEND_URL}/api/auctions/bids/${auction._id}`, {
            headers: { Authorization: `Bearer ${token}` }
         });
         const bData = await bRes.json();
@@ -171,7 +171,7 @@ export default function Dashboard() {
         });
         
         try {
-          const mlRes = await fetch(`http://localhost:5000/api/auctions/suggest/${hottest._id}`, {
+          const mlRes = await fetch(`${window.BACKEND_URL}/api/auctions/suggest/${hottest._id}`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           const mlData = await mlRes.json();

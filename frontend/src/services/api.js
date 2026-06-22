@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = window.BACKEND_URL + "/api";
 
 export const loginUser = async (data) => {
   const response = await fetch(`${API_BASE}/auth/login`, {

@@ -38,7 +38,7 @@ export default function SellerDashboard() {
   const load = async () => {
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch("http://localhost:5000/api/auctions?seller=currentUser", {
+      const res = await fetch(window.BACKEND_URL + "/api/auctions?seller=currentUser", {
         headers: { Authorization: `Bearer ${token}` }
       });
       const json = await res.json();
@@ -46,7 +46,7 @@ export default function SellerDashboard() {
 
       const enriched = await Promise.all(
         list.map(async (auction) => {
-          const bidsRes = await fetch(`http://localhost:5000/api/auctions/bids/${auction._id}`, {
+          const bidsRes = await fetch(`${window.BACKEND_URL}/api/auctions/bids/${auction._id}`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           const bidsJson = await bidsRes.json();

@@ -22,7 +22,7 @@ export default function Wallet() {
     try {
       setLoading(true);
       const token = localStorage.getItem("token");
-      const res = await fetch("http://localhost:5000/api/wallet", {
+      const res = await fetch(window.BACKEND_URL + "/api/wallet", {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
@@ -52,7 +52,7 @@ export default function Wallet() {
       setMessage("");
       const token = localStorage.getItem("token");
       const payload = Number(value);
-      const res = await fetch("http://localhost:5000/api/wallet/add-funds", {
+      const res = await fetch(window.BACKEND_URL + "/api/wallet/add-funds", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

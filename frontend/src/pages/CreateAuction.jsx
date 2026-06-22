@@ -102,7 +102,7 @@ export default function CreateAuction() {
       const data = new FormData();
       data.append("image", imageFile);
 
-      const res = await fetch("http://localhost:5000/api/auctions/analyze-image", {
+      const res = await fetch(window.BACKEND_URL + "/api/auctions/analyze-image", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: data,
@@ -148,7 +148,7 @@ export default function CreateAuction() {
 
     try {
       const res = await fetch(
-        "http://localhost:5000/api/auctions/create",
+        window.BACKEND_URL + "/api/auctions/create",
         {
           method: "POST",
           headers: {

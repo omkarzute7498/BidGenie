@@ -4,7 +4,7 @@ import { io } from "socket.io-client";
 const SocketContext = createContext(null);
 
 export function SocketProvider({ children }) {
-  const socket = useMemo(() => io("http://localhost:5000"), []);
+  const socket = useMemo(() => io(window.BACKEND_URL), []);
 
   useEffect(() => {
     const userId = localStorage.getItem("userId");
