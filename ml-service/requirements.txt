@@ -4,6 +4,4 @@ pandas==3.0.1
 joblib==1.5.3
 numpy==2.4.2
 gunicorn==23.0.0
---extra-index-url https://download.pytorch.org/whl/cpu
-torch
-torchvision
+pillow==11.1.0
